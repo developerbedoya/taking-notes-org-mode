@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Org Cards</string>
+    <string name="search_hint">Search notes</string>
+    <string name="new_note">New note</string>
+    <string name="title_hint">Title</string>
+    <string name="body_hint">Write in Org…\n\n* A headline\n- [ ] a task\n*bold* /italic/ =code=</string>
+    <string name="nav_notes">Notes</string>
+    <string name="nav_tasks">Open tasks</string>
+    <string name="nav_archive">Archive</string>
+    <string name="nav_trash">Trash</string>
+    <string name="nav_tags">Tags</string>
+    <string name="nav_import">Import .org file</string>
+    <string name="pinned">Pinned</string>
+    <string name="others">Others</string>
+    <string name="empty_notes">Nothing here yet.\nTap “New note” and start an outline.</string>
+    <string name="empty_search">No notes match.</string>
+    <string name="empty_trash">Trash is empty</string>
+    <string name="empty_trash_action">Empty trash</string>
+    <string name="pin">Pin</string>
+    <string name="unpin">Unpin</string>
+    <string name="read_mode">Reading view</string>
+    <string name="edit_mode">Edit Org source</string>
+    <string name="color">Card colour</string>
+    <string name="tags">Tags</string>
+    <string name="tags_hint">Space-separated, e.g. home shopping</string>
+    <string name="share">Share</string>
+    <string name="export">Save as .org file…</string>
+    <string name="archive">Archive</string>
+    <string name="unarchive">Unarchive</string>
+    <string name="delete">Move to trash</string>
+    <string name="restore">Restore</string>
+    <string name="delete_forever">Delete forever</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="undo">Undo</string>
+    <string name="moved_to_trash">Note moved to trash</string>
+    <string name="archived">Note archived</string>
+    <string name="toggle_layout">Switch grid / list</string>
+    <string name="open_menu">Open menu</string>
+    <string name="edited">Edited %s</string>
+    <string name="edited_now">just now</string>
+    <string name="unarchived">Note unarchived</string>
+    <string name="link_failed">Can\'t open %s</string>
+    <string name="imported">Imported “%s”</string>
+    <string name="exported">Saved</string>
+    <string name="empty_trash_confirm">Delete every note in the trash? This can\'t be undone.</string>
+</resources>
