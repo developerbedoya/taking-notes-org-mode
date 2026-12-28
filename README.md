@@ -16,8 +16,8 @@ written in **Org mode**, like in Emacs.
 - Lists and checklists continue when you press Enter; pressing Enter on an empty item ends the list.
 - **Reading view**: markup hidden, tap a checkbox to tick it, tap TODO to cycle it, tap a
   headline to fold/unfold its subtree, tap links to open them.
-- **Timers**: start/stop a timer on any list item with ▶ / ■ in the reading view, or with ⏱ in
-  the Org toolbar (which also works on headlines). Time is stored as `CLOCK:` lines in a
+- **Timers**: start/stop a timer on list items, checkboxes and TODO headlines with ▶ / ■ in the
+  reading view, or with ⏱ in the Org toolbar (which works on any headline). Time is stored as `CLOCK:` lines in a
   `:LOGBOOK:` drawer. One timer runs at a time, across all notes, and it keeps running when the
   app is closed.
 - **Time summary**: Σ in the toolbar, or "Time summary table" in the menu, adds a `clocktable`

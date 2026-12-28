@@ -172,7 +172,9 @@ class OrgRenderer(private val style: OrgStyle, private val density: Float) {
             out.span(OrgSize(0.8f), s, out.length)
         }
         out.span(OrgSize(headingSize(p.level)), start, out.length)
-        if (clock != null) timer(out, line, clock, actions)
+        // Open tasks can start a timer; finished ones only show the time they took.
+        val button = actions.takeIf { clock?.running == true || OrgSyntax.isTodo(p.keyword) || (clock != null && !done) }
+        if (clock != null || button != null) timer(out, line, clock, button)
         if (hasChildren && actions != null) {
             // Tapping the title (not the keyword) folds/unfolds the subtree.
             out.span(click(underline = false) { actions.toggleFold(line) }, ts, te)
