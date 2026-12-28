@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#CDBDFF</color>
+    <color name="on_primary">#2D1F5C</color>
+    <color name="primary_container">#44386F</color>
+    <color name="on_primary_container">#E7DEFF</color>
+    <color name="background">#141218</color>
+    <color name="surface_high">#2A2830</color>
+    <color name="outline_card">#3A3742</color>
+
+    <color name="card_default">#1E1C23</color>
+    <color name="card_clay">#5C3A30</color>
+    <color name="card_amber">#5A4321</color>
+    <color name="card_butter">#4D4724</color>
+    <color name="card_sage">#34452F</color>
+    <color name="card_teal">#24443F</color>
+    <color name="card_sky">#283B52</color>
+    <color name="card_iris">#3E3456</color>
+    <color name="card_rose">#553044</color>
+    <color name="card_stone">#3F3B36</color>
+
+    <color name="org_todo">#FF8A80</color>
+    <color name="org_done">#81C784</color>
+    <color name="org_dim">#9A95A3</color>
+    <color name="org_link">#82B1FF</color>
+    <color name="org_timestamp">#CE93D8</color>
+    <color name="org_code_bg">#22FFFFFF</color>
+    <color name="org_tag">#B39DDB</color>
+    <color name="org_h1">#C5B5FF</color>
+    <color name="org_h2">#80CBC4</color>
+    <color name="org_h3">#FFB74D</color>
+    <color name="org_h4">#B0BEC5</color>
+</resources>
