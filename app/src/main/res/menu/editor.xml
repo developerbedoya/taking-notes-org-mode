@@ -5,6 +5,7 @@
     <item android:id="@+id/action_pin" android:icon="@drawable/ic_pin" android:title="@string/pin" app:showAsAction="always" />
     <item android:id="@+id/action_color" android:icon="@drawable/ic_palette" android:title="@string/color" app:showAsAction="ifRoom" />
     <item android:id="@+id/action_tags" android:icon="@drawable/ic_label" android:title="@string/tags" app:showAsAction="ifRoom" />
+    <item android:id="@+id/action_clock_report" android:title="@string/clock_report" app:showAsAction="never" />
     <item android:id="@+id/action_archive" android:title="@string/archive" app:showAsAction="never" />
     <item android:id="@+id/action_share" android:title="@string/share" app:showAsAction="never" />
     <item android:id="@+id/action_export" android:title="@string/export" app:showAsAction="never" />

@@ -102,23 +102,49 @@ object OrgEditing {
     }
 
     /** M-right: demote a headline (one more star) or indent a list item. */
-    fun demote(text: String, pos: Int): TextEdit = editLine(text, pos) { line, col ->
+    fun demote(text: String, pos: Int): TextEdit = shiftAttached(text, pos, { "  $it" }, editLine(text, pos) { line, col ->
         when (OrgSyntax.parseLine(line)) {
             is OrgLine.Headline -> "*$line" to col + 1
             is OrgLine.ListItem -> "  $line" to col + 2
             else -> "  $line" to col + 2
         }
-    }
+    })
 
     /** M-left: promote a headline (one less star) or outdent a list item. */
-    fun promote(text: String, pos: Int): TextEdit = editLine(text, pos) { line, col ->
+    fun promote(text: String, pos: Int): TextEdit = shiftAttached(text, pos, { outdent(it) }, editLine(text, pos) { line, col ->
         when (val p = OrgSyntax.parseLine(line)) {
             is OrgLine.Headline -> if (p.level > 1) line.substring(1) to col - 1 else line to col
             else -> {
-                val n = line.takeWhile { it == ' ' }.length.coerceAtMost(2)
-                line.substring(n) to col - n
+                val out = outdent(line)
+                out to col - (line.length - out.length)
             }
         }
+    })
+
+    private fun outdent(line: String) = line.substring(line.takeWhile { it == ' ' }.length.coerceAtMost(2))
+
+    /**
+     * After [edit] indented or outdented the list item at [pos], moves its drawers along with
+     * it, so they stay part of the item.
+     */
+    private fun shiftAttached(text: String, pos: Int, shift: (String) -> String, edit: TextEdit): TextEdit {
+        val old = text.split('\n')
+        val at = lineIndex(text, pos)
+        val item = OrgSyntax.parseLine(old[at]) as? OrgLine.ListItem ?: return edit
+        val end = OrgClock.attachedEnd(old, at + 1, item)
+        val new = edit.text.split('\n').toMutableList()
+        if (end == at + 1 || new[at] == old[at]) return edit
+        for (i in at + 1 until end) new[i] = shift(new[i])
+        return edit.copy(text = new.joinToString("\n"))
+    }
+
+    private fun lineIndex(text: String, pos: Int) = text.substring(0, pos).count { it == '\n' }
+
+    /** End of the entry's own line plus the planning lines and drawers attached to it. */
+    private fun entryEnd(text: String, pos: Int, entry: OrgLine): Int {
+        val lines = text.split('\n')
+        val last = OrgClock.attachedEnd(lines, lineIndex(text, pos) + 1, entry) - 1
+        return lineEnd(text, lineOffset(text, last)!!)
     }
 
     /**
@@ -132,11 +158,11 @@ object OrgEditing {
         return when (val p = OrgSyntax.parseLine(line)) {
             is OrgLine.Headline -> {
                 val ins = "\n" + "*".repeat(p.level) + " "
-                TextEdit(text.substring(0, e) + ins + text.substring(e), e + ins.length)
+                insert(text, entryEnd(text, pos, p), ins)
             }
             is OrgLine.ListItem -> {
                 val ins = "\n" + itemPrefix(p)
-                TextEdit(text.substring(0, e) + ins + text.substring(e), e + ins.length)
+                insert(text, entryEnd(text, pos, p), ins)
             }
             OrgLine.Blank -> TextEdit(text.substring(0, s) + "* " + text.substring(e), s + 2)
             else -> {
@@ -185,6 +211,16 @@ object OrgEditing {
             TextEdit(out, prevStart)
         } else {
             val ins = itemPrefix(p)
+            val lines = text.split('\n').toMutableList()
+            val new = lineIndex(text, pos)
+            val end = OrgClock.attachedEnd(lines, new + 1, p)
+            if (end > new + 1) {
+                // The item has a drawer (its logged time): the new item goes below it.
+                val rest = lines.removeAt(new)
+                lines.add(end - 1, ins + rest)
+                val out = lines.joinToString("\n")
+                return TextEdit(out, lineOffset(out, end - 1)!! + ins.length)
+            }
             TextEdit(text.substring(0, pos) + ins + text.substring(pos), pos + ins.length)
         }
     }
@@ -197,6 +233,8 @@ object OrgEditing {
         return if (a == b) TextEdit(out, a + marker.length)
         else TextEdit(out, a + marker.length, b + marker.length)
     }
+
+    private fun insert(text: String, at: Int, s: String) = insert(text, at, at, s)
 
     fun insert(text: String, start: Int, end: Int, s: String, cursorOffset: Int = s.length): TextEdit {
         val a = minOf(start, end)
@@ -280,8 +318,13 @@ object OrgEditing {
     private fun countUnderItem(parsed: List<OrgLine>, at: Int, indent: Int): Pair<Int, Int> {
         var boxes = 0; var checked = 0
         var childIndent = -1
+        var drawer = false
         for (j in at + 1 until parsed.size) {
             val q = parsed[j]
+            if (drawer || q is OrgLine.DrawerBegin) {
+                drawer = q !is OrgLine.DrawerEnd
+                continue
+            }
             if (q is OrgLine.Blank) continue
             if (q !is OrgLine.ListItem || q.indent <= indent) break
             if (childIndent == -1) childIndent = q.indent

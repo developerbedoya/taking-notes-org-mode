@@ -16,8 +16,17 @@ written in **Org mode**, like in Emacs.
 - Lists and checklists continue when you press Enter; pressing Enter on an empty item ends the list.
 - **Reading view**: markup hidden, tap a checkbox to tick it, tap TODO to cycle it, tap a
   headline to fold/unfold its subtree, tap links to open them.
+- **Timers**: start/stop a timer on any list item with ▶ / ■ in the reading view, or with ⏱ in
+  the Org toolbar (which also works on headlines). Time is stored as `CLOCK:` lines in a
+  `:LOGBOOK:` drawer. One timer runs at a time, across all notes, and it keeps running when the
+  app is closed.
+- **Time summary**: Σ in the toolbar, or "Time summary table" in the menu, adds a `clocktable`
+  at the end of the note with the time per item; a parent's time includes its children. The table
+  is refreshed when a timer stops. (Emacs clocks headlines only: updating the table there
+  replaces the item rows with headline totals.)
 - Hardware keyboard chords: `C-c C-t` (cycle TODO), `C-c C-c` (toggle checkbox),
-  `M-←` / `M-→` (promote/demote), `M-RET` (new headline/item).
+  `M-←` / `M-→` (promote/demote), `M-RET` (new headline/item),
+  `C-c C-x C-i` / `C-c C-x C-o` (start/stop timer), `C-c C-x C-r` (time summary).
 - Drawer: Notes, Open tasks (notes with TODOs or unticked boxes), tags (from `#+FILETAGS`
   and headline tags), Archive, Trash, **Import .org file**.
 - Share a note, save it as an `.org` file, or "Share to" Org Cards from other apps.

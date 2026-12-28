@@ -27,10 +27,13 @@ import app.orgcards.R
 import app.orgcards.data.Note
 import app.orgcards.data.NoteStore
 import app.orgcards.data.OrgFile
+import app.orgcards.org.OrgClock
 import app.orgcards.org.OrgEditing
 import app.orgcards.org.OrgHighlighter
 import app.orgcards.org.OrgRenderer
 import app.orgcards.org.OrgStyle
+import app.orgcards.org.OrgLine
+import app.orgcards.org.OrgSyntax
 import app.orgcards.org.TextEdit
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.color.MaterialColors
@@ -68,6 +71,16 @@ class EditorActivity : AppCompatActivity() {
     private var pendingNewline = -1
     /** Set after C-c on a hardware keyboard: the next key completes the Emacs chord. */
     private var ctrlCPrefix = false
+    /** Set after C-c C-x, the prefix of the clock commands. */
+    private var ctrlXPrefix = false
+
+    /** Keeps the elapsed time of a running timer current in the reading view. */
+    private val clockTick = object : Runnable {
+        override fun run() {
+            if (reading && OrgClock.isRunning(body.text.toString())) renderReading()
+            root.postDelayed(this, 20_000)
+        }
+    }
 
     private val exportFile = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         uri ?: return@registerForActivityResult
@@ -152,8 +165,14 @@ class EditorActivity : AppCompatActivity() {
         outState.putBoolean("reading", reading)
     }
 
+    override fun onResume() {
+        super.onResume()
+        clockTick.run()
+    }
+
     override fun onPause() {
         super.onPause()
+        root.removeCallbacks(clockTick)
         save()
     }
 
@@ -239,6 +258,9 @@ class EditorActivity : AppCompatActivity() {
             if (!folded.remove(line)) folded.add(line)
             renderReading()
         }
+        override fun toggleClock(line: Int) {
+            OrgEditing.lineOffset(body.text.toString(), line)?.let { clock(it, OrgClock::toggle) }
+        }
         override fun openLink(target: String) {
             val uri = Uri.parse(if (target.contains(':')) target else "https://$target")
             try {
@@ -250,11 +272,78 @@ class EditorActivity : AppCompatActivity() {
     }
 
     private fun replaceBody(text: String) {
-        if (text == body.text.toString()) return
+        val old = body.text.toString()
+        if (text == old) return
+        // Folds are kept by line number; lines may move, but the headlines stay the same.
+        val before = headlineLines(old)
+        val after = headlineLines(text)
+        val moved = folded.mapNotNull { after.getOrNull(before.indexOf(it)) }
+        folded.clear()
+        folded.addAll(moved)
         applyEdit(TextEdit(text, body.selectionStart.coerceAtMost(text.length)))
         save()
         updateFooter(edited = true)
         renderReading()
+    }
+
+    private fun headlineLines(text: String): List<Int> =
+        text.split('\n').withIndex().filter { OrgSyntax.parseLine(it.value) is OrgLine.Headline }.map { it.index }
+
+    // ------------------------------------------------------------------ timers
+
+    /** Runs a start/stop command on the entry at [pos] and saves right away. */
+    private fun clock(pos: Int, f: (text: String, pos: Int, now: Long) -> TextEdit?) {
+        val text = body.text.toString()
+        val now = System.currentTimeMillis()
+        val edit = f(text, pos, now)
+        if (edit == null) {
+            Toast.makeText(this, R.string.clock_no_entry, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (edit.text == text) return
+        if (OrgClock.isRunning(edit.text)) stopOtherNotes(now)
+        applyClockEdit(edit)
+    }
+
+    /** As in Emacs, there is a single running clock, even across notes. */
+    private fun stopOtherNotes(now: Long) {
+        for (n in store.all()) {
+            if (n.id == note.id || !OrgClock.isRunning(n.body)) continue
+            store.save(n.copy(body = OrgClock.stop(n.body, 0, now).text))
+            Toast.makeText(this, getString(R.string.clock_stopped_in, n.title.ifBlank { n.id }), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun clockReport() {
+        val text = body.text.toString()
+        val edit = OrgClock.report(text, System.currentTimeMillis())
+        if (edit == null) {
+            Toast.makeText(this, R.string.clock_nothing, Toast.LENGTH_SHORT).show()
+            return
+        }
+        applyClockEdit(edit)
+        if (reading) showTable(added = text.lines().size != edit.text.lines().size)
+        Toast.makeText(this, R.string.clock_report_done, Toast.LENGTH_SHORT).show()
+    }
+
+    /** Unfolds the headlines around the clock table; a table just [added] is at the end of the note. */
+    private fun showTable(added: Boolean) {
+        val outline = OrgClock.outline(body.text.toString().split('\n'), System.currentTimeMillis())
+        var entry = outline.table?.let { outline.owner[it.first] }
+        while (entry != null) {
+            folded.remove(entry.line)
+            entry = entry.parent
+        }
+        renderReading()
+        if (added) readScroll.post { readScroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private fun applyClockEdit(edit: TextEdit) {
+        if (reading) replaceBody(edit.text)
+        else {
+            applyEdit(edit)
+            save()
+        }
     }
 
     // ------------------------------------------------------------------ editing
@@ -334,6 +423,8 @@ class EditorActivity : AppCompatActivity() {
         button("»", "Demote (M-→)") { command { t, s, _ -> OrgEditing.demote(t, s) } }
         button("TODO", "Cycle TODO → DONE (C-c C-t)") { command { t, s, _ -> OrgEditing.cycleTodo(t, s) } }
         button("[ ]", "Checkbox / toggle (C-c C-c)") { command { t, s, _ -> OrgEditing.toggleCheckbox(t, s) } }
+        button("⏱\uFE0E", "Start / stop timer (C-c C-x C-i / C-o)") { clockHere(OrgClock::toggle) }
+        button("Σ", "Time summary table (C-c C-x C-r)") { clockReport() }
         button("-", "List item") { command { t, s, _ -> OrgEditing.listItem(t, s) } }
         button("[/]", "Progress cookie") { command { t, s, e -> OrgEditing.insert(t, s, e, "[/]").let { it.copy(text = OrgEditing.updateCookies(it.text)) } } }
         button("B", "*bold*") { command { t, s, e -> OrgEditing.wrap(t, s, e, "*") } }
@@ -347,6 +438,8 @@ class EditorActivity : AppCompatActivity() {
         button("DL", "DEADLINE:") { pickDate { stamp -> command { t, s, e -> plannedLine(t, s, "DEADLINE: $stamp") } } }
         button("SRC", "#+BEGIN_SRC block") { command { t, s, _ -> OrgEditing.sourceBlock(t, s) } }
     }
+
+    private fun clockHere(f: (text: String, pos: Int, now: Long) -> TextEdit?) = clock(body.selectionStart.coerceAtLeast(0), f)
 
     /** Inserts a planning line right below the current headline (where Org expects it). */
     private fun plannedLine(text: String, pos: Int, planning: String): TextEdit {
@@ -365,10 +458,19 @@ class EditorActivity : AppCompatActivity() {
 
     /** Emacs-flavoured chords for hardware keyboards. */
     private fun onHardwareKey(keyCode: Int, event: KeyEvent): Boolean {
-        if (event.action != KeyEvent.ACTION_DOWN) return false
+        if (event.action != KeyEvent.ACTION_DOWN || KeyEvent.isModifierKey(keyCode)) return false
+        if (ctrlXPrefix) {
+            ctrlXPrefix = false
+            if (event.isCtrlPressed) when (keyCode) {
+                KeyEvent.KEYCODE_I -> { clockHere(OrgClock::start); return true }
+                KeyEvent.KEYCODE_O -> { clockHere(OrgClock::stop); return true }
+                KeyEvent.KEYCODE_R -> { clockReport(); return true }
+            }
+        }
         if (ctrlCPrefix && event.isCtrlPressed) {
             ctrlCPrefix = false
             when (keyCode) {
+                KeyEvent.KEYCODE_X -> { ctrlXPrefix = true; return true }
                 KeyEvent.KEYCODE_T -> { command { t, s, _ -> OrgEditing.cycleTodo(t, s) }; return true }
                 KeyEvent.KEYCODE_C -> { command { t, s, _ -> OrgEditing.toggleCheckbox(t, s) }; return true }
             }
@@ -411,6 +513,7 @@ class EditorActivity : AppCompatActivity() {
                 updatePin(); save()
             }
             R.id.action_color -> pickColor(note.color) { c -> note = note.copy(color = c); applyColor(); save() }
+            R.id.action_clock_report -> clockReport()
             R.id.action_tags -> editTags()
             R.id.action_archive -> {
                 note = note.copy(archived = !note.archived, pinned = false)

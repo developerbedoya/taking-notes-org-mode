@@ -11,8 +11,8 @@ import android.view.View
 
 /**
  * Renders Org text for reading: markup is hidden, headlines become titles, checkboxes become
- * glyphs. When [Actions] is given, checkboxes, TODO keywords, headlines (folding) and links
- * are tappable; without it the output is a static preview (used on the cards).
+ * glyphs. When [Actions] is given, checkboxes, TODO keywords, headlines (folding), timers and
+ * links are tappable; without it the output is a static preview (used on the cards).
  */
 class OrgRenderer(private val style: OrgStyle, private val density: Float) {
 
@@ -20,6 +20,7 @@ class OrgRenderer(private val style: OrgStyle, private val density: Float) {
         fun toggleCheckbox(line: Int)
         fun cycleTodo(line: Int)
         fun toggleFold(line: Int)
+        fun toggleClock(line: Int)
         fun openLink(target: String)
     }
 
@@ -31,6 +32,8 @@ class OrgRenderer(private val style: OrgStyle, private val density: Float) {
     ): CharSequence {
         val lines = body.split('\n')
         val parsed = lines.map(OrgSyntax::parseLine)
+        val clocks = if (!body.contains("CLOCK:", ignoreCase = true)) emptyMap()
+        else OrgClock.outline(lines, System.currentTimeMillis()).entries.filter { it.clocked }.associateBy { it.line }
         val out = SpannableStringBuilder()
         var block: String? = null
         var drawer = false
@@ -75,10 +78,10 @@ class OrgRenderer(private val style: OrgStyle, private val density: Float) {
                 is OrgLine.Headline -> {
                     val hasChildren = hasChildren(parsed, i, p.level)
                     val isFolded = i in folded && hasChildren
-                    headline(out, i, p, hasChildren, isFolded, actions)
+                    headline(out, i, p, hasChildren, isFolded, clocks[i], actions)
                     if (isFolded) foldLevel = p.level
                 }
-                is OrgLine.ListItem -> listItem(out, i, p, actions)
+                is OrgLine.ListItem -> listItem(out, i, p, clocks[i], actions)
                 is OrgLine.BlockBegin -> {
                     block = p.type
                     if (p.type == "src" && p.args.isNotBlank()) {
@@ -129,7 +132,7 @@ class OrgRenderer(private val style: OrgStyle, private val density: Float) {
 
     private fun headline(
         out: SpannableStringBuilder, line: Int, p: OrgLine.Headline,
-        hasChildren: Boolean, folded: Boolean, actions: Actions?,
+        hasChildren: Boolean, folded: Boolean, clock: OrgClock.Entry?, actions: Actions?,
     ) {
         val start = out.length
         if (hasChildren && actions != null) {
@@ -169,6 +172,7 @@ class OrgRenderer(private val style: OrgStyle, private val density: Float) {
             out.span(OrgSize(0.8f), s, out.length)
         }
         out.span(OrgSize(headingSize(p.level)), start, out.length)
+        if (clock != null) timer(out, line, clock, actions)
         if (hasChildren && actions != null) {
             // Tapping the title (not the keyword) folds/unfolds the subtree.
             out.span(click(underline = false) { actions.toggleFold(line) }, ts, te)
@@ -176,7 +180,7 @@ class OrgRenderer(private val style: OrgStyle, private val density: Float) {
         indent(out, start, (p.level - 1) * 12)
     }
 
-    private fun listItem(out: SpannableStringBuilder, line: Int, p: OrgLine.ListItem, actions: Actions?) {
+    private fun listItem(out: SpannableStringBuilder, line: Int, p: OrgLine.ListItem, clock: OrgClock.Entry?, actions: Actions?) {
         val start = out.length
         if (p.checkbox != null) {
             val s = out.length
@@ -203,7 +207,29 @@ class OrgRenderer(private val style: OrgStyle, private val density: Float) {
             out.span(OrgStrike(), cs, out.length)
             out.span(OrgColor(style.dim), cs, out.length)
         }
+        // Every open item can start a timer; ticked ones only show the time they took.
+        val button = actions.takeIf { p.checkbox != 'X' || clock?.running == true }
+        if (clock != null || button != null) timer(out, line, clock, button)
         indent(out, start, p.indent * 6)
+    }
+
+    /** Time spent plus, in the reading view, a start (▶) / stop (■) button. */
+    private fun timer(out: SpannableStringBuilder, line: Int, clock: OrgClock.Entry?, actions: Actions?) {
+        val running = clock?.running == true
+        out.append(' ')
+        val s = out.length
+        out.append('\u00A0')
+        if (actions != null) out.append("\u00A0").append(if (running) "■" else "▶\uFE0E").append("\u00A0\u00A0")
+        if (clock != null) out.append(OrgClock.format(clock.total)).append('\u00A0')
+        out.span(OrgColor(if (running) style.todo else style.dim), s, out.length)
+        if (running) out.span(OrgStyleSpan(Typeface.BOLD), s, out.length)
+        out.span(OrgSize(if (actions != null) 1f else 0.85f), s, out.length)
+        if (actions != null) {
+            out.span(click { actions.toggleClock(line) }, s, out.length)
+            // A tap past the end of a line counts as a tap on its last character; keep that
+            // character out of the button so it is not pressed by accident.
+            out.append('\u00A0')
+        }
     }
 
     private fun indent(out: SpannableStringBuilder, start: Int, dp: Int) {

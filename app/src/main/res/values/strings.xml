@@ -45,4 +45,9 @@
     <string name="imported">Imported “%s”</string>
     <string name="exported">Saved</string>
     <string name="empty_trash_confirm">Delete every note in the trash? This can\'t be undone.</string>
+    <string name="clock_report">Time summary table</string>
+    <string name="clock_report_done">Time summary updated</string>
+    <string name="clock_nothing">No time recorded in this note yet</string>
+    <string name="clock_no_entry">Put the cursor on a list item or headline</string>
+    <string name="clock_stopped_in">Timer stopped in “%s”</string>
 </resources>
