@@ -222,6 +222,36 @@ object OrgClock {
         return b.toEdit()
     }
 
+    /**
+     * To be called with the [edit] that ticked or cycled the entry at [pos] of [before]: if that
+     * left the entry done, stops the timer running on it or on anything below it.
+     */
+    fun stopIfDone(before: String, pos: Int, edit: TextEdit, now: Long): TextEdit {
+        val lines = edit.text.split('\n')
+        val row = before.substring(0, pos).count { it == '\n' }
+        val done = when (val p = OrgSyntax.parseLine(lines[row])) {
+            is OrgLine.Headline -> OrgSyntax.isDone(p.keyword)
+            is OrgLine.ListItem -> p.checkbox == 'X'
+            else -> false
+        }
+        if (!done) return edit
+        val running = outline(lines, now).entries.filter { it.running }
+        val affected = running.any { r -> generateSequence(r) { it.parent }.any { it.line == row } }
+        return if (affected) stop(edit.text, edit.selStart.coerceAtMost(edit.text.length), now) else edit
+    }
+
+    /**
+     * Where a task command at [pos] should act: inside the drawers or planning lines of an entry
+     * that is the entry's own line, so the command never rewrites a CLOCK line.
+     */
+    fun taskPosition(text: String, pos: Int): Int {
+        val lines = text.split('\n')
+        val row = text.substring(0, pos).count { it == '\n' }
+        val entry = outline(lines, 0).owner[row] ?: return pos
+        val end = attachedEnd(lines, entry.line + 1, OrgSyntax.parseLine(lines[entry.line]))
+        return if (row > entry.line && row < end) OrgEditing.lineEnd(text, OrgEditing.lineOffset(text, entry.line)!!) else pos
+    }
+
     private fun entryAt(text: String, pos: Int, now: Long): Entry? =
         outline(text.split('\n'), now).owner[text.substring(0, pos).count { it == '\n' }]
 

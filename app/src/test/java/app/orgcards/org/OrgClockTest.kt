@@ -117,4 +117,45 @@ class OrgClockTest {
         val text = "- p [/]\n  :LOGBOOK:\n  CLOCK: [2026-12-28 Mon 10:00]\n  :END:\n  - [X] a\n  - [ ] b"
         assertTrue(OrgEditing.updateCookies(text).startsWith("- p [1/2]"))
     }
+
+    private fun tick(text: String, line: Int): String {
+        val pos = OrgEditing.lineOffset(text, line)!!
+        return OrgClock.stopIfDone(text, pos, OrgEditing.toggleCheckbox(text, pos), at("10:30")).text
+    }
+
+    @Test fun tickingStopsTheTimer() {
+        val running = OrgClock.toggle("- [ ] a", 0, at("10:00"))!!.text
+        assertEquals(logged.replace("[ ]", "[X]"), tick(running, 0))
+    }
+
+    @Test fun doneStopsTheTimerAndTodoDoesNot() {
+        val a = OrgClock.toggle("* a", 0, at("10:00"))!!.text
+        val todo = OrgClock.stopIfDone(a, 0, OrgEditing.cycleTodo(a, 0), at("10:30"))
+        assertTrue(OrgClock.isRunning(todo.text))
+        val done = OrgClock.stopIfDone(todo.text, 0, OrgEditing.cycleTodo(todo.text, 0), at("10:30"))
+        assertTrue(done.text.startsWith("* DONE a"))
+        assertFalse(OrgClock.isRunning(done.text))
+    }
+
+    @Test fun finishingAParentStopsItsChildButNotASibling() {
+        val text = "- [ ] p [/]\n  - [ ] child\n- [ ] other"
+        val running = OrgClock.toggle(text, 15, at("10:00"))!!.text
+        assertFalse(OrgClock.isRunning(tick(running, 0)))
+        assertTrue(OrgClock.isRunning(tick(running, 5)))
+    }
+
+    @Test fun taskCommandsInsideADrawerActOnItsEntry() {
+        val text = "$logged\n  more\n- b"
+        assertEquals(7, OrgClock.taskPosition(text, 7 + 20))
+        assertEquals(7, OrgClock.taskPosition(text, logged.length))
+        assertEquals(3, OrgClock.taskPosition(text, 3))
+        assertEquals(logged.length + 4, OrgClock.taskPosition(text, logged.length + 4))
+        assertEquals(text.length, OrgClock.taskPosition(text, text.length))
+        assertEquals(1, OrgClock.taskPosition("hello", 1))
+    }
+
+    @Test fun untickingLeavesTheTimerAlone() {
+        val running = OrgClock.toggle("- [X] a", 0, at("10:00"))!!.text
+        assertTrue(OrgClock.isRunning(tick(running, 0)))
+    }
 }

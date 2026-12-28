@@ -19,7 +19,7 @@ written in **Org mode**, like in Emacs.
 - **Timers**: start/stop a timer on list items, checkboxes and TODO headlines with ▶ / ■ in the
   reading view, or with ⏱ in the Org toolbar (which works on any headline). Time is stored as `CLOCK:` lines in a
   `:LOGBOOK:` drawer. One timer runs at a time, across all notes, and it keeps running when the
-  app is closed.
+  app is closed. Ticking a checkbox or marking a headline DONE stops its timer.
 - **Time summary**: Σ in the toolbar, or "Time summary table" in the menu, adds a `clocktable`
   at the end of the note with the time per item; a parent's time includes its children. The table
   is refreshed when a timer stops. (Emacs clocks headlines only: updating the table there

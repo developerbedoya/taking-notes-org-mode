@@ -252,8 +252,8 @@ class EditorActivity : AppCompatActivity() {
     }
 
     private val readActions = object : OrgRenderer.Actions {
-        override fun toggleCheckbox(line: Int) = replaceBody(OrgEditing.toggleCheckboxAtLine(body.text.toString(), line))
-        override fun cycleTodo(line: Int) = replaceBody(OrgEditing.cycleTodoAtLine(body.text.toString(), line))
+        override fun toggleCheckbox(line: Int) = finishAtLine(line, OrgEditing::toggleCheckboxAtLine)
+        override fun cycleTodo(line: Int) = finishAtLine(line, OrgEditing::cycleTodoAtLine)
         override fun toggleFold(line: Int) {
             if (!folded.remove(line)) folded.add(line)
             renderReading()
@@ -269,6 +269,13 @@ class EditorActivity : AppCompatActivity() {
                 Toast.makeText(this@EditorActivity, getString(R.string.link_failed, target), Toast.LENGTH_SHORT).show()
             }
         }
+    }
+
+    /** Ticks or cycles the task on [line] from the reading view; finishing it stops its timer. */
+    private fun finishAtLine(line: Int, f: (text: String, line: Int) -> String) {
+        val text = body.text.toString()
+        val pos = OrgEditing.lineOffset(text, line) ?: return
+        replaceBody(OrgClock.stopIfDone(text, pos, TextEdit(f(text, line), 0), System.currentTimeMillis()).text)
     }
 
     private fun replaceBody(text: String) {
@@ -393,6 +400,13 @@ class EditorActivity : AppCompatActivity() {
         applyEdit(f(body.text.toString(), start, end))
     }
 
+    /** A command that may finish the task at the cursor, which stops its timer. */
+    private fun taskCommand(f: (text: String, pos: Int) -> TextEdit) =
+        command { t, s, _ ->
+            val pos = OrgClock.taskPosition(t, s)
+            OrgClock.stopIfDone(t, pos, f(t, pos), System.currentTimeMillis())
+        }
+
     private fun buildOrgBar() {
         val bar = findViewById<LinearLayout>(R.id.org_bar_buttons)
         val color = MaterialColors.getColor(bar, com.google.android.material.R.attr.colorOnSurface)
@@ -421,8 +435,8 @@ class EditorActivity : AppCompatActivity() {
         button("*", "Headline / new sibling (M-RET)") { command { t, s, _ -> OrgEditing.heading(t, s) } }
         button("«", "Promote (M-←)") { command { t, s, _ -> OrgEditing.promote(t, s) } }
         button("»", "Demote (M-→)") { command { t, s, _ -> OrgEditing.demote(t, s) } }
-        button("TODO", "Cycle TODO → DONE (C-c C-t)") { command { t, s, _ -> OrgEditing.cycleTodo(t, s) } }
-        button("[ ]", "Checkbox / toggle (C-c C-c)") { command { t, s, _ -> OrgEditing.toggleCheckbox(t, s) } }
+        button("TODO", "Cycle TODO → DONE (C-c C-t)") { taskCommand(OrgEditing::cycleTodo) }
+        button("[ ]", "Checkbox / toggle (C-c C-c)") { taskCommand(OrgEditing::toggleCheckbox) }
         button("⏱\uFE0E", "Start / stop timer (C-c C-x C-i / C-o)") { clockHere(OrgClock::toggle) }
         button("Σ", "Time summary table (C-c C-x C-r)") { clockReport() }
         button("-", "List item") { command { t, s, _ -> OrgEditing.listItem(t, s) } }
@@ -471,8 +485,8 @@ class EditorActivity : AppCompatActivity() {
             ctrlCPrefix = false
             when (keyCode) {
                 KeyEvent.KEYCODE_X -> { ctrlXPrefix = true; return true }
-                KeyEvent.KEYCODE_T -> { command { t, s, _ -> OrgEditing.cycleTodo(t, s) }; return true }
-                KeyEvent.KEYCODE_C -> { command { t, s, _ -> OrgEditing.toggleCheckbox(t, s) }; return true }
+                KeyEvent.KEYCODE_T -> { taskCommand(OrgEditing::cycleTodo); return true }
+                KeyEvent.KEYCODE_C -> { taskCommand(OrgEditing::toggleCheckbox); return true }
             }
         }
         if (event.isCtrlPressed && keyCode == KeyEvent.KEYCODE_C && body.selectionStart == body.selectionEnd) {
