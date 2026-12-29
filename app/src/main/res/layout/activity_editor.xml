@@ -60,6 +60,7 @@
                     android:id="@+id/body"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    app:emojiCompatEnabled="false"
                     android:background="@null"
                     android:fontFamily="monospace"
                     android:gravity="top|start"

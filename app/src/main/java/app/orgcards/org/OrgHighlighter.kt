@@ -6,7 +6,8 @@ import android.text.Spanned
 
 /**
  * Syntax highlighting for the raw-text editor. The markup stays visible (as in Emacs) but
- * is dimmed, while the content takes the matching style.
+ * is dimmed, while the content takes the matching style. The editor is expected to use a
+ * monospace font, so code and tables need no font of their own.
  */
 class OrgHighlighter(private val style: OrgStyle) {
 
@@ -95,7 +96,6 @@ class OrgHighlighter(private val style: OrgStyle) {
                 t.span(OrgColor(style.dim), 0, e)
                 return null to drawer
             }
-            t.span(OrgMono(), 0, e)
             t.span(OrgBackground(style.codeBackground), 0, e)
             return block to drawer
         }
@@ -109,7 +109,7 @@ class OrgHighlighter(private val style: OrgStyle) {
                 val color = if (OrgSyntax.isDone(p.keyword)) style.dim else style.heading(p.level)
                 t.span(OrgColor(color), p.titleStart, e)
                 t.span(OrgStyleSpan(Typeface.BOLD), p.titleStart, e)
-                t.span(OrgSize(headingSize(p.level)), 0, e)
+                if (headingSize(p.level) != 1f) t.span(OrgSize(headingSize(p.level)), 0, e)
                 if (p.keyword != null) {
                     val k = line.indexOf(p.keyword, p.level)
                     t.span(OrgBadge(if (OrgSyntax.isDone(p.keyword)) style.done else style.todo), k, k + p.keyword.length)
@@ -124,7 +124,6 @@ class OrgHighlighter(private val style: OrgStyle) {
                 if (p.checkbox != null) {
                     val b = line.indexOf('[', p.indent + p.bullet.length)
                     t.span(OrgColor(if (p.checkbox == 'X') style.done else style.todo), b, b + 3)
-                    t.span(OrgMono(), b, b + 3)
                     if (p.checkbox == 'X') {
                         t.span(OrgStrike(), p.contentStart, e)
                         t.span(OrgColor(style.dim), p.contentStart, e)
@@ -145,11 +144,7 @@ class OrgHighlighter(private val style: OrgStyle) {
                 t.span(OrgColor(style.todo), 0, line.indexOf(':') + 1)
                 inline(t, line, 0)
             }
-            OrgLine.Table -> {
-                t.span(OrgMono(), 0, e)
-                inline(t, line, 0)
-            }
-            is OrgLine.Text -> inline(t, line, 0)
+            OrgLine.Table, is OrgLine.Text -> inline(t, line, 0)
             OrgLine.Blank -> Unit
         }
         return null to false
@@ -184,7 +179,7 @@ class OrgHighlighter(private val style: OrgStyle) {
         InlineType.ITALIC -> listOf(OrgStyleSpan(Typeface.ITALIC))
         InlineType.UNDERLINE -> listOf(OrgUnderline())
         InlineType.STRIKE -> listOf(OrgStrike())
-        InlineType.VERBATIM, InlineType.CODE -> listOf(OrgMono(), OrgBackground(style.codeBackground))
+        InlineType.VERBATIM, InlineType.CODE -> listOf(OrgBackground(style.codeBackground))
         else -> emptyList()
     }
 }

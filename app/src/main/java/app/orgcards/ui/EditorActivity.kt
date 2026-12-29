@@ -12,6 +12,8 @@ import android.text.method.LinkMovementMethod
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -139,6 +141,7 @@ class EditorActivity : AppCompatActivity() {
         body.setText(note.body)
         highlighter.apply(body.text)
         body.addTextChangedListener(bodyWatcher)
+        body.accessibilityDelegate = plainTextEvents
         body.setOnKeyListener { _, keyCode, event -> onHardwareKey(keyCode, event) }
         title.doAfterTextChanged { if (!applying) updateFooter(edited = true) }
 
@@ -354,6 +357,22 @@ class EditorActivity : AppCompatActivity() {
     }
 
     // ------------------------------------------------------------------ editing
+
+    /**
+     * With any accessibility service on, Android sends the whole text to it on every key press.
+     * Sending it without the highlighting makes that much cheaper, and services only need the words.
+     */
+    private val plainTextEvents = object : View.AccessibilityDelegate() {
+        override fun onPopulateAccessibilityEvent(host: View, event: AccessibilityEvent) {
+            super.onPopulateAccessibilityEvent(host, event)
+            val text = event.text
+            for (i in text.indices) text[i] = text[i]?.toString()
+        }
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.text = info.text?.toString()
+        }
+    }
 
     private val bodyWatcher = object : TextWatcher {
         override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) = Unit
