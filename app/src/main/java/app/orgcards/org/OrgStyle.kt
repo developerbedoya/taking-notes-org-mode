@@ -46,24 +46,57 @@ class OrgStyle(
     }
 }
 
-/** Marker so the editor can remove only the spans it added itself. */
-interface OrgSpan
+/**
+ * Marks the spans the editor added itself. [value] tells apart two spans of the same class,
+ * so the highlighter can see whether a span already in the text is still the right one.
+ */
+interface OrgSpan {
+    val value: Int get() = 0
+    /** Position among the spans of its line, in the order they were added. */
+    var order: Int
+    /** A new, equal span: one object can only be in one place of a text. */
+    fun copy(): OrgSpan
+}
 
-class OrgColor(color: Int) : ForegroundColorSpan(color), OrgSpan
-class OrgBackground(color: Int) : BackgroundColorSpan(color), OrgSpan
-class OrgStyleSpan(style: Int) : StyleSpan(style), OrgSpan
-class OrgSize(size: Float) : RelativeSizeSpan(size), OrgSpan
-class OrgStrike : StrikethroughSpan(), OrgSpan
-class OrgUnderline : UnderlineSpan(), OrgSpan
-class OrgMono : TypefaceSpan("monospace"), OrgSpan
+class OrgColor(override val value: Int) : ForegroundColorSpan(value), OrgSpan {
+    override var order = 0
+    override fun copy() = OrgColor(value)
+}
+class OrgBackground(override val value: Int) : BackgroundColorSpan(value), OrgSpan {
+    override var order = 0
+    override fun copy() = OrgBackground(value)
+}
+class OrgStyleSpan(override val value: Int) : StyleSpan(value), OrgSpan {
+    override var order = 0
+    override fun copy() = OrgStyleSpan(value)
+}
+class OrgSize(private val size: Float) : RelativeSizeSpan(size), OrgSpan {
+    override val value get() = size.toBits()
+    override var order = 0
+    override fun copy() = OrgSize(size)
+}
+class OrgStrike : StrikethroughSpan(), OrgSpan {
+    override var order = 0
+    override fun copy() = OrgStrike()
+}
+class OrgUnderline : UnderlineSpan(), OrgSpan {
+    override var order = 0
+    override fun copy() = OrgUnderline()
+}
+class OrgMono : TypefaceSpan("monospace"), OrgSpan {
+    override var order = 0
+    override fun copy() = OrgMono()
+}
 
 /** Shrinks text a bit and makes it bold; used for TODO keyword badges. */
-class OrgBadge(private val color: Int) : MetricAffectingSpan(), OrgSpan {
+class OrgBadge(override val value: Int) : MetricAffectingSpan(), OrgSpan {
+    override var order = 0
+    override fun copy() = OrgBadge(value)
     override fun updateDrawState(tp: TextPaint) = apply(tp)
     override fun updateMeasureState(tp: TextPaint) = apply(tp)
     private fun apply(tp: TextPaint) {
         tp.typeface = Typeface.create(tp.typeface, Typeface.BOLD)
-        tp.color = color
+        tp.color = value
         tp.textSize *= 0.85f
         tp.letterSpacing = 0.05f
     }
