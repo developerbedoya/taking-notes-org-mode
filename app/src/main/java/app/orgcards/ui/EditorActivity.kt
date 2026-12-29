@@ -9,6 +9,7 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.text.format.DateUtils
 import android.text.method.LinkMovementMethod
+import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -39,6 +40,7 @@ import app.orgcards.org.OrgSyntax
 import app.orgcards.org.TextEdit
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.color.MaterialColors
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -82,6 +84,16 @@ class EditorActivity : AppCompatActivity() {
             if (reading && OrgClock.isRunning(body.text.toString())) renderReading()
             root.postDelayed(this, 20_000)
         }
+    }
+
+    private var autosavePending = false
+    /** Saves while typing, so that little is lost if the app is closed abruptly. */
+    private val autosave = Runnable {
+        autosavePending = false
+        // Saving an empty note deletes it; while editing, it may be about to be filled again.
+        if (currentNote().isEmpty) return@Runnable
+        // E.g. a full disk: don't interrupt the typing, the next edit tries again.
+        try { save() } catch (e: IOException) { Log.w("OrgCards", "Autosave failed", e) }
     }
 
     private val exportFile = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
@@ -143,7 +155,7 @@ class EditorActivity : AppCompatActivity() {
         body.addTextChangedListener(bodyWatcher)
         body.accessibilityDelegate = plainTextEvents
         body.setOnKeyListener { _, keyCode, event -> onHardwareKey(keyCode, event) }
-        title.doAfterTextChanged { if (!applying) updateFooter(edited = true) }
+        title.doAfterTextChanged { if (!applying) onEdited() }
 
         buildOrgBar()
         tagsEdit.setOnClickListener { editTags() }
@@ -176,6 +188,8 @@ class EditorActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         root.removeCallbacks(clockTick)
+        root.removeCallbacks(autosave)
+        autosavePending = false
         save()
     }
 
@@ -230,6 +244,14 @@ class EditorActivity : AppCompatActivity() {
             DateUtils.getRelativeTimeSpanString(note.modified, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS),
         )
         footer.text = "$whenText  ·  ${note.id}.org"
+    }
+
+    /** The text changed: a save follows within [AUTOSAVE_MS], also during continuous typing. */
+    private fun onEdited() {
+        updateFooter(edited = true)
+        if (autosavePending) return
+        autosavePending = true
+        root.postDelayed(autosave, AUTOSAVE_MS)
     }
 
     private fun setReading(on: Boolean) {
@@ -292,7 +314,7 @@ class EditorActivity : AppCompatActivity() {
         folded.addAll(moved)
         applyEdit(TextEdit(text, body.selectionStart.coerceAtMost(text.length)))
         save()
-        updateFooter(edited = true)
+        onEdited()
         renderReading()
     }
 
@@ -387,7 +409,7 @@ class EditorActivity : AppCompatActivity() {
             applying = true
             highlighter.apply(s)
             applying = false
-            updateFooter(edited = true)
+            onEdited()
         }
     }
 
@@ -409,7 +431,7 @@ class EditorActivity : AppCompatActivity() {
         highlighter.apply(e)
         applying = false
         body.setSelection(edit.selStart.coerceIn(0, e.length), edit.selEnd.coerceIn(0, e.length))
-        updateFooter(edited = true)
+        onEdited()
     }
 
     private fun command(f: (text: String, start: Int, end: Int) -> TextEdit) {
@@ -578,6 +600,7 @@ class EditorActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_ID = "id"
+        private const val AUTOSAVE_MS = 3_000L
         private val SAFE_ID = Regex("[A-Za-z0-9_-]{1,80}")
     }
 }
